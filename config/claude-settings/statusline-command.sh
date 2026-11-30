@@ -43,6 +43,21 @@ seven_d=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // empty
 five_h_reset=$(echo "$input" | jq -r '.rate_limits.five_hour.resets_at // empty')
 seven_d_reset=$(echo "$input" | jq -r '.rate_limits.seven_day.resets_at // empty')
 
+# Codex の rate limit は Codex がターンを実行したときだけセッションログに残るため、最新の記録を拾う
+codex_rl=""
+for f in $(ls -t "$HOME"/.codex/sessions/*/*/*/*.jsonl 2>/dev/null | head -20); do
+  codex_rl=$(grep '"rate_limits"' "$f" | tail -1 | jq -c '.payload.rate_limits // empty' 2>/dev/null)
+  [ -n "$codex_rl" ] && break
+done
+cx_five_h=$(echo "$codex_rl" | jq -r '.primary.used_percent // empty' 2>/dev/null)
+cx_seven_d=$(echo "$codex_rl" | jq -r '.secondary.used_percent // empty' 2>/dev/null)
+cx_five_h_reset=$(echo "$codex_rl" | jq -r '.primary.resets_at // empty' 2>/dev/null)
+cx_seven_d_reset=$(echo "$codex_rl" | jq -r '.secondary.resets_at // empty' 2>/dev/null)
+# 記録後に窓がリセットされていれば、その後の使用は新しい記録に出るので 0% とみなす
+now=$(date +%s)
+if [ -n "$cx_five_h_reset" ] && [ "$cx_five_h_reset" -le "$now" ]; then cx_five_h=0; cx_five_h_reset=""; fi
+if [ -n "$cx_seven_d_reset" ] && [ "$cx_seven_d_reset" -le "$now" ]; then cx_seven_d=0; cx_seven_d_reset=""; fi
+
 # Session cost / elapsed time
 cost=$(echo "$input" | jq -r '.cost.total_cost_usd // empty')
 dur_ms=$(echo "$input" | jq -r '.cost.total_duration_ms // empty')
@@ -130,6 +145,12 @@ fi
 if [ -n "$seven_d" ]; then
   sd_int=$(printf '%.0f' "$seven_d")
   parts+=("$(color_bar "$sd_int" "7d" 8 "$(fmt_reset "$seven_d_reset" '%m/%d %H:%M')")")
+fi
+if [ -n "$cx_five_h" ]; then
+  parts+=("$(color_bar "$(printf '%.0f' "$cx_five_h")" "Cx5h" 8 "$(fmt_reset "$cx_five_h_reset" '%H:%M')")")
+fi
+if [ -n "$cx_seven_d" ]; then
+  parts+=("$(color_bar "$(printf '%.0f' "$cx_seven_d")" "Cx7d" 8 "$(fmt_reset "$cx_seven_d_reset" '%m/%d %H:%M')")")
 fi
 
 # session cost + elapsed time
