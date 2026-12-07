@@ -80,3 +80,9 @@
       command: gh extension install dlvhdr/gh-dash
       args:
         creates: "{{ ansible_exec_user_home }}/.local/share/gh/extensions/gh-dash"
+
+    # google-colab-cli は Homebrew に formula が無いため uv tool として導入する
+    - name: google-colab-cli | Install via uv tool
+      command: uv tool install google-colab-cli
+      args:
+        creates: "{{ ansible_exec_user_home }}/.local/bin/colab"

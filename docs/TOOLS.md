@@ -70,6 +70,7 @@
 | ツール | 説明 |
 |---|---|
 | uv | 高速な Python パッケージ/プロジェクト管理ツール(pip/venv の置き換え) |
+| google-colab-cli (`colab`) | Google Colab 公式 CLI。GPU/TPU ランタイムの起動・実行・ファイル送受信(uv tool で導入) |
 | awscli (`aws`) | AWS をコマンドラインから操作する公式 CLI |
 | hyperfine | コマンドの実行時間を統計付きで計測するベンチマークツール |
 | yq | YAML/JSON/XML を jq 風に操作するコマンド |
