@@ -81,8 +81,9 @@
       args:
         creates: "{{ ansible_exec_user_home }}/.local/share/gh/extensions/gh-dash"
 
-    # google-colab-cli は Homebrew に formula が無いため uv tool として導入する
+    # google-colab-cli は Homebrew に formula が無いため uv tool として導入する。
+    # WSL2 等の OS keyring が無い環境でも OAuth トークンを保存できるよう keyrings.alt を同梱する。
     - name: google-colab-cli | Install via uv tool
-      command: uv tool install google-colab-cli
+      command: uv tool install --with keyrings.alt google-colab-cli
       args:
         creates: "{{ ansible_exec_user_home }}/.local/bin/colab"
