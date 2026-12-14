@@ -12,10 +12,11 @@ SHELL_FILES := install.sh scripts/setup.sh \
 	home/.gemini/config/hooks/notify-on-stop.sh \
 	scripts/hooks/pre-push
 
-.PHONY: setup-hooks lint secrets check help
+.PHONY: setup-hooks verify lint secrets check help
 
 help:
 	@echo "setup-hooks  pre-commit + commit-msg + pre-push フックを有効化(秘密検知・Conventional Commits 強制)"
+	@echo "verify       追跡ファイルの構文検査と一時 HOME でのテスト(PR と共通、設定適用なし)"
 	@echo "lint         shellcheck/shfmt/yamllint/ansible-lint を実行(助言的)"
 	@echo "secrets      gitleaks で秘密情報を走査"
 	@echo "check        ansible を --check ドライランし links のドリフトを検知"
@@ -23,6 +24,9 @@ help:
 setup-hooks:
 	pre-commit install --install-hooks
 	ln -sf "$(CURDIR)/scripts/hooks/pre-push" "$$(git rev-parse --git-common-dir)/hooks/pre-push"
+
+verify:
+	python3 -I tests/verify.py
 
 # 助言的。1つの linter が落ちても続行する(- prefix)
 lint:
