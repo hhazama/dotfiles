@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Codex / Claude Code 共通。現在の worktree の状態だけを JSON 1 行で出力する。
+# 初回コミット前の head と detached HEAD の branch は null。
+set -euo pipefail
+
+if (( $# )); then
+  echo '使い方: Git worktree 内で agent-handoff (引数なし)' >&2
+  exit 2
+fi
+for tool in git jq; do
+  command -v "$tool" >/dev/null || { echo "$tool が必要です" >&2; exit 1; }
+done
+
+# -z なしの porcelain v2 は改行を含むパスも 1 レコード 1 行に引用する。
+# パス部分は解釈せず、変更種別と XY だけを集計。競合は他の件数に含めない。
+# Git 失敗時に途中集計を「変更なし」として見せないよう成功後にまとめて出力。
+if ! summary=$(
+  GIT_NO_LAZY_FETCH=1 git --no-optional-locks -c core.fsmonitor=false status \
+    --porcelain=v2 --branch --no-ahead-behind --renames --untracked-files=all \
+    --ignore-submodules=none 2>/dev/null |
+    jq -cnR '
+      reduce inputs as $row (
+        {branch: null, head: null, staged: 0, unstaged: 0, untracked: 0, conflicted: 0};
+        if $row | startswith("# branch.head ") then .branch = ($row | ltrimstr("# branch.head "))
+        elif $row | startswith("# branch.oid ") then .head = ($row | ltrimstr("# branch.oid "))
+        elif $row | startswith("1 ") or startswith("2 ") then
+          .staged   += (if $row[2:3] == "." then 0 else 1 end) |
+          .unstaged += (if $row[3:4] == "." then 0 else 1 end)
+        elif $row | startswith("? ") then .untracked += 1
+        elif $row | startswith("u ") then .conflicted += 1
+        else . end
+      ) |
+      if .branch == "(detached)" then .branch = null else . end |
+      if .head == "(initial)" then .head = null else . end
+    '
+); then
+  echo 'Git worktree の状態を取得できませんでした' >&2
+  exit 1
+fi
+printf '%s\n' "$summary"
